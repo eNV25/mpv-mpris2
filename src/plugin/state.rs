@@ -1,6 +1,7 @@
 use crate::mpv::{self, Mpv};
 use derive_deftly::{Deftly, derive_deftly_adhoc};
 use enumflags2::{BitFlags, bitflags};
+use futures_concurrency::future::TryJoin;
 use std::{collections::BTreeMap, path::PathBuf};
 use strum::IntoEnumIterator;
 use url::Url;
@@ -34,11 +35,11 @@ pub(crate) struct State {
 
 impl super::Player {
     pub(crate) async fn new(mpv: Mpv) -> Result<Self, mpv::Error> {
-        // Observe every property `State::change` handles. mpv sends each one's
-        // current value as a property-change event, which `main_loop` applies.
-        for name in mpv::KnownPropertyName::iter() {
-            mpv.observe_property(name).await?;
-        }
+        mpv::KnownPropertyName::iter()
+            .map(|name| mpv.observe_property(name))
+            .collect::<Vec<_>>()
+            .try_join()
+            .await?;
         let state = RwLock::new(State::default());
         Ok(Self { mpv, state })
     }

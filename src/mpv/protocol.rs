@@ -162,6 +162,10 @@ pub(crate) enum LoadFlags {
 #[derive(Deserialize)]
 #[serde(untagged)]
 pub(super) enum Response {
+    Event(Event),
+    UnknownEvent {
+        event: CompactString,
+    },
     CommandResponseSuccess {
         #[serde(default)]
         data: Value,
@@ -172,10 +176,6 @@ pub(super) enum Response {
     CommandResponseFailure {
         request_id: i64,
         error: CompactString,
-    },
-    Event(Event),
-    UnknownEvent {
-        event: CompactString,
     },
 }
 
@@ -192,12 +192,9 @@ pub(crate) enum Event {
         playlist_entry_id: i64,
     },
     EndFile,
-    FileLoaded,
     Seek,
     PlaybackRestart,
     Shutdown,
-    VideoReconfig,
-    AudioReconfig,
     PropertyChange(Property),
     #[serde(skip_deserializing)]
     Seeked {
