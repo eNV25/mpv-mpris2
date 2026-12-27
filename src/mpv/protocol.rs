@@ -306,14 +306,14 @@ pub(crate) enum Track {
         image: ConstBool<true>,
         albumart: ConstBool<true>,
         external: ConstBool<false>,
-        ff_index: u64,
+        ff_index: Option<u64>,
     },
     #[serde(rename_all = "kebab-case")]
     EmbeddedImage {
         image: ConstBool<true>,
         albumart: ConstBool<false>,
         external: ConstBool<false>,
-        ff_index: u64,
+        ff_index: Option<u64>,
     },
     #[serde(rename_all = "kebab-case")]
     ExternalAlbumArt {

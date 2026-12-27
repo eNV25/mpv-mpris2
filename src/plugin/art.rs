@@ -30,7 +30,12 @@ impl State {
 
     /// Extracts the image in stream `index` of `path`, replacing any extraction
     /// in progress. The file is sent to the receiver returned by [`State::new`].
-    pub(super) fn spawn_worker(&mut self, runtime: &LocalRuntime, path: PathBuf, index: u64) {
+    pub(super) fn spawn_worker(
+        &mut self,
+        runtime: &LocalRuntime,
+        path: PathBuf,
+        index: Option<u64>,
+    ) {
         let tx = self.tx.clone();
         self.task = Some(zruntime::spawn_local({
             let runtime = runtime.clone();
@@ -51,25 +56,30 @@ async fn worker(
     runtime: &LocalRuntime,
     tx: kanal::AsyncSender<NamedTempFile>,
     path: PathBuf,
-    index: u64,
+    index: Option<u64>,
 ) -> anyhow::Result<()> {
     let file = tempfile::Builder::new()
         .prefix("mpv-mpris2-art-")
         .suffix(".jpg")
         .tempfile()?;
-    let status = Command::new("ffmpeg")
-        .arg("-i")
-        .arg(&path)
-        .arg("-map")
-        .arg(format_compact!("0:{index}"))
-        .args(["-c:v", "mjpeg", "-q:v", "2", "-f", "image2pipe", "-"])
-        .stdin(Stdio::null())
-        .stdout(file.reopen()?)
-        .stderr(Stdio::null())
-        .kill_on_drop(true)
-        .spawn(runtime)?
-        .status()
-        .await?;
+    let status = {
+        let mut cmd = Command::new("ffmpeg");
+        cmd.arg("-i").arg(&path).arg("-map");
+        if let Some(index) = index {
+            cmd.arg(format_compact!("0:{index}"));
+        } else {
+            cmd.args(["0:v", "-map", "-0:V"]);
+        }
+        cmd.args(["-frames:v", "0", "-frames:v:0", "1"])
+            .args(["-c:v", "mjpeg", "-q:v", "2", "-f", "image2pipe", "-"])
+            .stdin(Stdio::null())
+            .stdout(file.reopen()?)
+            .stderr(Stdio::null())
+            .kill_on_drop(true)
+            .spawn(runtime)?
+            .status()
+            .await?
+    };
     anyhow::ensure!(status.success(), "ffmpeg failed: {status}");
     anyhow::ensure!(
         file.as_file().metadata()?.len() > 0,
@@ -83,7 +93,7 @@ async fn worker(
 
 #[derive(Debug, Eq, PartialEq)]
 pub(super) enum Track {
-    Embedded(PathBuf, u64),
+    Embedded(PathBuf, Option<u64>),
     External(Url),
 }
 

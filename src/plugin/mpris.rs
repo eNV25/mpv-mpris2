@@ -381,7 +381,7 @@ pub(crate) struct Changes {
     /// MPRIS properties to send in `PropertiesChanged`.
     pub(crate) properties: Vec<Property>,
     /// Embedded art to extract: the file and its stream index.
-    pub(crate) embedded_art: Option<(PathBuf, u64)>,
+    pub(crate) embedded_art: Option<(PathBuf, Option<u64>)>,
 }
 
 impl super::Player {
